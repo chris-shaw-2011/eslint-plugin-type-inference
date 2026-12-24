@@ -11,6 +11,7 @@ function sourceWithCandidates(count) {
 		{ length: count },
 		(_, index) => `function value${index}(): number { return ${index}; }`,
 	)
+
 	return `${functions.join("\n")}\nexport {};\n`
 }
 
@@ -44,6 +45,7 @@ async function measureFile(count, enableRule) {
 	const warmMilliseconds = performance.now() - warmStarted
 	const expected = enableRule ? count : 0
 	const messages = warmResult?.messages.length ?? 0
+
 	if (messages !== expected || coldResult?.messages.length !== expected) {
 		throw new Error(`Expected ${expected} messages, got ${messages}.`)
 	}
@@ -53,6 +55,7 @@ async function measureFile(count, enableRule) {
 	globalThis.gc?.()
 	globalThis.gc?.()
 	const memory = process.memoryUsage()
+
 	return {
 		count,
 		enableRule,
@@ -70,6 +73,7 @@ function runWorker(count, enableRule) {
 		const worker = new Worker(new URL(import.meta.url), {
 			workerData: { count, enableRule },
 		})
+
 		worker.once("message", (result) => {
 			measurement = result
 		})
@@ -90,6 +94,7 @@ function runWorker(count, enableRule) {
 
 async function runBenchmark() {
 	const measurements = []
+
 	for (const count of [1, 10, 100]) {
 		measurements.push(
 			await runWorker(count, false),
@@ -103,6 +108,7 @@ async function runBenchmark() {
 	const rule100 = measurements.find(
 		measurement => measurement.count === 100 && measurement.enableRule,
 	)
+
 	if (
 		baseline100
 		&& rule100
@@ -120,6 +126,7 @@ if (!isMainThread) {
 		workerData.count,
 		workerData.enableRule,
 	)
+
 	parentPort.postMessage(measurement)
 }
 else {

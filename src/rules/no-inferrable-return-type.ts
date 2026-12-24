@@ -45,10 +45,12 @@ const isolatedProgramChains = new WeakMap<ts.Program, IsolatedProgramState>()
 
 function sourceHash(text: string) {
 	let hash = 2166136261
+
 	for (let index = 0; index < text.length; index += 1) {
 		hash ^= text.charCodeAt(index)
 		hash = Math.imul(hash, 16777619)
 	}
+
 	return `${text.length}:${hash >>> 0}`
 }
 
@@ -83,24 +85,35 @@ function returnTypeContainsAny(
 	returnType: ts.Type,
 	node: ts.FunctionLikeDeclaration,
 ) {
-	if ((returnType.flags & ts.TypeFlags.Any) !== 0) return true
+	if ((returnType.flags & ts.TypeFlags.Any) !== 0) {
+		return true
+	}
 
 	const typeNode = checker.typeToTypeNode(
 		returnType,
 		node,
 		ts.NodeBuilderFlags.NoTruncation | ts.NodeBuilderFlags.UseFullyQualifiedType,
 	)
-	if (!typeNode) return true
+
+	if (!typeNode) {
+		return true
+	}
 
 	let containsAny = false
 	const visit = (current: ts.Node): void => {
 		if (current.kind === ts.SyntaxKind.AnyKeyword) {
 			containsAny = true
+
 			return
 		}
-		if (!containsAny) ts.forEachChild(current, visit)
+
+		if (!containsAny) {
+			ts.forEachChild(current, visit)
+		}
 	}
+
 	visit(typeNode)
+
 	return containsAny
 }
 
@@ -109,7 +122,10 @@ function signatureFingerprint(
 	node: ts.FunctionLikeDeclaration,
 ) {
 	const signature = checker.getSignatureFromDeclaration(node)
-	if (!signature) return undefined
+
+	if (!signature) {
+		return undefined
+	}
 
 	const returnType = checker.getReturnTypeOfSignature(signature)
 	const signatureText = checker.signatureToString(
@@ -119,7 +135,10 @@ function signatureFingerprint(
 		ts.SignatureKind.Call,
 	)
 	const returnText = checker.typeToString(returnType, node, TYPE_FORMAT_FLAGS)
-	if (returnTypeContainsAny(checker, returnType, node)) return undefined
+
+	if (returnTypeContainsAny(checker, returnType, node)) {
+		return undefined
+	}
 
 	return JSON.stringify({ signatureText, returnText, flags: returnType.flags })
 }
@@ -133,25 +152,40 @@ function applyVirtualRemovals(
 	candidates: readonly Candidate[],
 ) {
 	let result = sourceText
+
 	for (const candidate of [...candidates].sort((a, b) => b.range[0] - a.range[0])) {
 		const [start, end] = candidate.range
+
 		result =
 			result.slice(0, start) +
 			preserveLinesAsWhitespace(result.slice(start, end)) +
 			result.slice(end)
 	}
+
 	return result
 }
 
 function samePath(left: string, right: string) {
-	if (ts.sys.useCaseSensitiveFileNames) return left === right
+	if (ts.sys.useCaseSensitiveFileNames) {
+		return left === right
+	}
+
 	return left.toLowerCase() === right.toLowerCase()
 }
 
 function scriptKindForFile(fileName: string): ts.ScriptKind {
-	if (fileName.endsWith(".tsx")) return ts.ScriptKind.TSX
-	if (fileName.endsWith(".jsx")) return ts.ScriptKind.JSX
-	if (/\.[cm]?js$/u.test(fileName)) return ts.ScriptKind.JS
+	if (fileName.endsWith(".tsx")) {
+		return ts.ScriptKind.TSX
+	}
+
+	if (fileName.endsWith(".jsx")) {
+		return ts.ScriptKind.JSX
+	}
+
+	if (/\.[cm]?js$/u.test(fileName)) {
+		return ts.ScriptKind.JS
+	}
+
 	return ts.ScriptKind.TS
 }
 
@@ -205,6 +239,7 @@ export function createOverlayProgram(
 		if (previousState) {
 			if (samePath(fileName, previousState.overlayFileName)) {
 				const original = originalProgram.getSourceFile(fileName)
+
 				if (original) {
 					return createFreshSourceFile(
 						fileName,
@@ -215,7 +250,10 @@ export function createOverlayProgram(
 			}
 
 			const previous = previousState.program.getSourceFile(fileName)
-			if (previous) return previous
+
+			if (previous) {
+				return previous
+			}
 		}
 
 		return originalGetSourceFile(
@@ -236,12 +274,14 @@ export function createOverlayProgram(
 		...(previousState ? { oldProgram: previousState.program } : {}),
 		configFileParsingDiagnostics: originalProgram.getConfigFileParsingDiagnostics(),
 	})
+
 	// The chain may reuse its own previous SourceFiles because that Program is
 	// never queried again. Parser-owned SourceFiles never enter this chain.
 	isolatedProgramChains.set(originalProgram, {
 		program: new WeakRef(overlayProgram),
 		overlayFileName: originalSourceFile.fileName,
 	})
+
 	return overlayProgram
 }
 
@@ -255,9 +295,12 @@ function functionNodesByLocation(sourceFile: ts.SourceFile) {
 		) {
 			nodes.set(`${node.kind}:${node.getStart(sourceFile)}`, node)
 		}
+
 		ts.forEachChild(node, visit)
 	}
+
 	visit(sourceFile)
+
 	return nodes
 }
 
@@ -279,24 +322,34 @@ function evaluateCandidateSet(
 	baselineDiagnostics: readonly string[],
 	candidates: readonly Candidate[],
 ) {
-	if (candidates.length === 0) return { pass: true }
+	if (candidates.length === 0) {
+		return { pass: true }
+	}
 
 	let fileCache = programCaches.get(originalProgram)
+
 	if (!fileCache) {
 		fileCache = new Map()
 		programCaches.set(originalProgram, fileCache)
 	}
+
 	const fileKey = `${originalSourceFile.fileName}:${sourceHash(sourceText)}`
 	let evaluations = fileCache.get(fileKey)
+
 	if (!evaluations) {
 		evaluations = new Map()
 		fileCache.set(fileKey, evaluations)
 	}
+
 	const key = candidateSetKey(candidates)
 	const cached = evaluations.get(key)
-	if (cached) return cached
+
+	if (cached) {
+		return cached
+	}
 
 	let evaluation: Evaluation = { pass: false }
+
 	try {
 		const overlayProgram = createOverlayProgram(
 			originalProgram,
@@ -304,21 +357,26 @@ function evaluateCandidateSet(
 			applyVirtualRemovals(sourceText, candidates),
 		)
 		const overlaySourceFile = overlayProgram.getSourceFile(originalSourceFile.fileName)
+
 		if (!overlaySourceFile) {
 			evaluations.set(key, evaluation)
+
 			return evaluation
 		}
 
 		if (!arraysEqual(baselineDiagnostics, getFileDiagnostics(overlayProgram, overlaySourceFile))) {
 			evaluations.set(key, evaluation)
+
 			return evaluation
 		}
 
 		const checker = overlayProgram.getTypeChecker()
 		const overlayNodes = functionNodesByLocation(overlaySourceFile)
+
 		evaluation = {
 			pass: candidates.every(candidate => {
 				const overlayNode = overlayNodes.get(`${candidate.kind}:${candidate.start}`)
+
 				return Boolean(
 					overlayNode &&
 					!overlayNode.type &&
@@ -332,11 +390,14 @@ function evaluateCandidateSet(
 	}
 
 	evaluations.set(key, evaluation)
+
 	return evaluation
 }
 
 function hasExportModifier(node: ts.Node) {
 	return Boolean(
+		// The compiler also accepts enclosing nodes when collecting combined modifiers.
+		// eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
 		ts.getCombinedModifierFlags(node as ts.Declaration) & ts.ModifierFlags.Export,
 	)
 }
@@ -348,6 +409,7 @@ function candidateSymbol(
 	if ((ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node)) && node.name) {
 		return checker.getSymbolAtLocation(node.name)
 	}
+
 	if (
 		(ts.isFunctionExpression(node) || ts.isArrowFunction(node)) &&
 		ts.isVariableDeclaration(node.parent) &&
@@ -355,6 +417,7 @@ function candidateSymbol(
 	) {
 		return checker.getSymbolAtLocation(node.parent.name)
 	}
+
 	return undefined
 }
 
@@ -370,8 +433,13 @@ function isExportedSymbol(
 	symbol: ts.Symbol | undefined,
 ) {
 	const moduleSymbol = checker.getSymbolAtLocation(sourceFile)
-	if (!symbol || !moduleSymbol) return false
+
+	if (!symbol || !moduleSymbol) {
+		return false
+	}
+
 	const target = resolveAlias(checker, symbol)
+
 	return checker
 		.getExportsOfModule(moduleSymbol)
 		.some(exported => resolveAlias(checker, exported) === target)
@@ -383,9 +451,14 @@ function exportAssignmentTargetsSymbol(
 	symbol: ts.Symbol,
 ) {
 	const target = resolveAlias(checker, symbol)
+
 	return sourceFile.statements.some(statement => {
-		if (!ts.isExportAssignment(statement)) return false
+		if (!ts.isExportAssignment(statement)) {
+			return false
+		}
+
 		const exported = checker.getSymbolAtLocation(statement.expression)
+
 		return Boolean(exported && resolveAlias(checker, exported) === target)
 	})
 }
@@ -404,6 +477,7 @@ function declarationSymbol(
 	) {
 		return checker.getSymbolAtLocation(node.name)
 	}
+
 	return undefined
 }
 
@@ -413,13 +487,18 @@ function exportModifierReachesRoot(
 	node: ts.Node,
 ): boolean {
 	let current = node.parent
+
 	while (current !== sourceFile && !ts.isModuleBlock(current)) {
 		current = current.parent
 	}
-	if (current === sourceFile) return true
+
+	if (current === sourceFile) {
+		return true
+	}
 
 	const namespace = current.parent
 	const symbol = declarationSymbol(checker, namespace)
+
 	return (
 		isExportedSymbol(checker, sourceFile, symbol) ||
 		(hasExportModifier(namespace) &&
@@ -433,6 +512,7 @@ function isPublicCandidate(
 	candidate: Candidate,
 ) {
 	const ownSymbol = candidateSymbol(checker, candidate.tsNode)
+
 	if (
 		isExportedSymbol(checker, sourceFile, ownSymbol) ||
 		(ownSymbol && exportAssignmentTargetsSymbol(checker, sourceFile, ownSymbol)) ||
@@ -443,10 +523,12 @@ function isPublicCandidate(
 	}
 
 	let current = candidate.tsNode.parent
+
 	while (current !== sourceFile) {
 		if (ts.isFunctionLike(current) || ts.isBlock(current) || ts.isModuleBlock(current)) {
 			return false
 		}
+
 		if (
 			ts.isExportAssignment(current) ||
 			(hasExportModifier(current) &&
@@ -456,14 +538,22 @@ function isPublicCandidate(
 		}
 
 		const symbol = declarationSymbol(checker, current)
-		if (isExportedSymbol(checker, sourceFile, symbol)) return true
+
+		if (isExportedSymbol(checker, sourceFile, symbol)) {
+			return true
+		}
+
 		current = current.parent
 	}
+
 	return false
 }
 
 function isMethodLikeExpression(node: SupportedNode) {
-	if (node.type !== AST_NODE_TYPES.FunctionExpression) return false
+	if (node.type !== AST_NODE_TYPES.FunctionExpression) {
+		return false
+	}
+
 	return (
 		(node.parent.type === AST_NODE_TYPES.Property && node.parent.method) ||
 		node.parent.type === AST_NODE_TYPES.MethodDefinition ||
@@ -479,7 +569,9 @@ function typeParameterAppearsOnlyInReturnType(
 	checker: ts.TypeChecker,
 	node: ts.FunctionLikeDeclaration,
 ) {
-	if (!node.type || !node.typeParameters?.length) return false
+	if (!node.type || !node.typeParameters?.length) {
+		return false
+	}
 
 	const returned = new Set<ts.Symbol>()
 	const parameterized = new Set<ts.Symbol>()
@@ -487,19 +579,29 @@ function typeParameterAppearsOnlyInReturnType(
 		const visit = (child: ts.Node): void => {
 			if (ts.isIdentifier(child)) {
 				const symbol = checker.getSymbolAtLocation(child)
-				if (symbol) into.add(symbol)
+
+				if (symbol) {
+					into.add(symbol)
+				}
 			}
+
 			ts.forEachChild(child, visit)
 		}
+
 		visit(root)
 	}
+
 	collect(node.type, returned)
+
 	for (const parameter of node.parameters) {
-		if (parameter.type) collect(parameter.type, parameterized)
+		if (parameter.type) {
+			collect(parameter.type, parameterized)
+		}
 	}
 
 	return node.typeParameters.some(typeParameter => {
 		const symbol = checker.getSymbolAtLocation(typeParameter.name)
+
 		return Boolean(symbol && returned.has(symbol) && !parameterized.has(symbol))
 	})
 }
@@ -508,7 +610,7 @@ function rangesContain(ranges: readonly (readonly [number, number])[], position:
 	return ranges.some(([start, end]) => position >= start && position < end)
 }
 
-function isOrphanableDeclaration(declaration: ts.Declaration) {
+function isOrphanableDeclaration(declaration: ts.Node) {
 	const orphanable =
 		ts.isImportSpecifier(declaration) ||
 		ts.isImportClause(declaration) ||
@@ -526,26 +628,35 @@ function isOrphanableDeclaration(declaration: ts.Declaration) {
 		ts.isBindingElement(declaration) ||
 		ts.isEnumDeclaration(declaration) ||
 		ts.isModuleDeclaration(declaration)
-	if (!orphanable) return false
+
+	if (!orphanable) {
+		return false
+	}
 
 	let current: ts.Node = declaration
+
 	while (!ts.isSourceFile(current)) {
 		if (
+			// The compiler also accepts enclosing nodes when collecting combined modifiers.
+			// eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
 			(ts.getCombinedModifierFlags(current as ts.Declaration) &
 				ts.ModifierFlags.Ambient) !==
 				0
 		) {
 			return false
 		}
+
 		current = current.parent
 	}
+
 	return true
 }
 
 function isBindingDeclarationName(identifier: ts.Identifier) {
 	const parent = identifier.parent
+
 	return (
-		isOrphanableDeclaration(parent as ts.Declaration) &&
+		isOrphanableDeclaration(parent) &&
 		"name" in parent &&
 		parent.name === identifier
 	)
@@ -557,11 +668,15 @@ function removalWouldOrphanLocalBinding(
 	candidate: Candidate,
 	allAnnotationRanges: readonly (readonly [number, number])[],
 ) {
-	if (!candidate.tsNode.type) return true
+	if (!candidate.tsNode.type) {
+		return true
+	}
+
 	const referencedLocalSymbols = new Set<ts.Symbol>()
 	const collectReferenced = (node: ts.Node): void => {
 		if (ts.isIdentifier(node)) {
 			const symbol = checker.getSymbolAtLocation(node)
+
 			if (
 				symbol?.declarations?.some(
 					declaration =>
@@ -573,15 +688,21 @@ function removalWouldOrphanLocalBinding(
 				referencedLocalSymbols.add(symbol)
 			}
 		}
+
 		ts.forEachChild(node, collectReferenced)
 	}
+
 	collectReferenced(candidate.tsNode.type)
-	if (referencedLocalSymbols.size === 0) return false
+
+	if (referencedLocalSymbols.size === 0) {
+		return false
+	}
 
 	const symbolsUsedOutsideAnnotations = new Set<ts.Symbol>()
 	const findUses = (node: ts.Node): void => {
 		if (ts.isIdentifier(node) && !isBindingDeclarationName(node)) {
 			const symbol = checker.getSymbolAtLocation(node)
+
 			if (
 				symbol &&
 				referencedLocalSymbols.has(symbol) &&
@@ -590,8 +711,10 @@ function removalWouldOrphanLocalBinding(
 				symbolsUsedOutsideAnnotations.add(symbol)
 			}
 		}
+
 		ts.forEachChild(node, findUses)
 	}
+
 	findUses(sourceFile)
 
 	return [...referencedLocalSymbols].some(symbol => !symbolsUsedOutsideAnnotations.has(symbol))
@@ -602,25 +725,39 @@ function cyclicCandidates(
 	candidates: readonly Candidate[],
 ) {
 	const bySymbol = new Map<ts.Symbol, Candidate>()
+
 	for (const candidate of candidates) {
 		const symbol = candidateSymbol(checker, candidate.tsNode)
-		if (symbol) bySymbol.set(resolveAlias(checker, symbol), candidate)
+
+		if (symbol) {
+			bySymbol.set(resolveAlias(checker, symbol), candidate)
+		}
 	}
 
 	const edges = new Map<Candidate, Set<Candidate>>()
+
 	for (const candidate of candidates) {
 		const dependencies = new Set<Candidate>()
 		const visit = (node: ts.Node): void => {
 			if (ts.isIdentifier(node)) {
 				const symbol = checker.getSymbolAtLocation(node)
+
 				if (symbol) {
 					const dependency = bySymbol.get(resolveAlias(checker, symbol))
-					if (dependency) dependencies.add(dependency)
+
+					if (dependency) {
+						dependencies.add(dependency)
+					}
 				}
 			}
+
 			ts.forEachChild(node, visit)
 		}
-		if (candidate.tsNode.body) visit(candidate.tsNode.body)
+
+		if (candidate.tsNode.body) {
+			visit(candidate.tsNode.body)
+		}
+
 		edges.set(candidate, dependencies)
 	}
 
@@ -630,16 +767,27 @@ function cyclicCandidates(
 		current: Candidate,
 		seen: Set<Candidate>,
 	): boolean => {
-		if (seen.has(current)) return false
-		seen.add(current)
-		for (const dependency of edges.get(current) ?? []) {
-			if (dependency === origin || reachesSelf(origin, dependency, seen)) return true
+		if (seen.has(current)) {
+			return false
 		}
+
+		seen.add(current)
+
+		for (const dependency of edges.get(current) ?? []) {
+			if (dependency === origin || reachesSelf(origin, dependency, seen)) {
+				return true
+			}
+		}
+
 		return false
 	}
+
 	for (const candidate of candidates) {
-		if (reachesSelf(candidate, candidate, new Set())) cyclic.add(candidate)
+		if (reachesSelf(candidate, candidate, new Set())) {
+			cyclic.add(candidate)
+		}
 	}
+
 	return cyclic
 }
 
@@ -647,6 +795,7 @@ export const noInferrableReturnType = createRule<Options, MessageIds>({
 	name: "no-inferrable-return-type",
 	meta: {
 		type: "suggestion",
+		defaultOptions: [],
 		docs: {
 			description:
         "Remove explicit function return types only when TypeScript proves inference is equivalent.",
@@ -658,9 +807,9 @@ export const noInferrableReturnType = createRule<Options, MessageIds>({
         "This return type is redundant: removing it preserves TypeScript's inferred callable signature and diagnostics.",
 		},
 	},
-	defaultOptions: [],
 	create(context) {
 		let services: ReturnType<typeof ESLintUtils.getParserServices>
+
 		try {
 			services = ESLintUtils.getParserServices(context)
 		}
@@ -679,10 +828,14 @@ export const noInferrableReturnType = createRule<Options, MessageIds>({
 		const allReturnTypeRanges: (readonly [number, number])[] = []
 
 		const collect = (node: SupportedNode) => {
-			if (!node.returnType || !sourceFile) return
+			if (!node.returnType || !sourceFile) {
+				return
+			}
+
 			allReturnTypeRanges.push(node.returnType.range)
 
 			const tsNode = services.esTreeNodeToTSNodeMap.get(node)
+
 			if (
 				!(
 					ts.isFunctionDeclaration(tsNode) ||
@@ -698,6 +851,7 @@ export const noInferrableReturnType = createRule<Options, MessageIds>({
 			}
 
 			const symbol = candidateSymbol(checker, tsNode)
+
 			if (
 				hasOverloads(symbol) ||
 				ts.isTypePredicateNode(tsNode.type) ||
@@ -708,7 +862,10 @@ export const noInferrableReturnType = createRule<Options, MessageIds>({
 			}
 
 			const baselineFingerprint = signatureFingerprint(checker, tsNode)
-			if (!baselineFingerprint) return
+
+			if (!baselineFingerprint) {
+				return
+			}
 
 			candidates.push({
 				returnType: node.returnType,
@@ -725,7 +882,9 @@ export const noInferrableReturnType = createRule<Options, MessageIds>({
 			FunctionExpression: collect,
 			ArrowFunctionExpression: collect,
 			"Program:exit"() {
-				if (!sourceFile || !ts.isExternalModule(sourceFile)) return
+				if (!sourceFile || !ts.isExternalModule(sourceFile)) {
+					return
+				}
 
 				const cyclic = cyclicCandidates(checker, candidates)
 				const eligible = candidates.filter(candidate => (
@@ -738,7 +897,10 @@ export const noInferrableReturnType = createRule<Options, MessageIds>({
 						allReturnTypeRanges,
 					)
 				))
-				if (eligible.length === 0) return
+
+				if (eligible.length === 0) {
+					return
+				}
 
 				const sourceText = context.sourceCode.text
 				const baselineDiagnostics = getFileDiagnostics(program, sourceFile)
@@ -765,8 +927,10 @@ export const noInferrableReturnType = createRule<Options, MessageIds>({
 							[candidate],
 						).pass,
 					)
+
 					for (const candidate of individuallySafe) {
 						const proposed = [...accepted, candidate]
+
 						if (
 							evaluateCandidateSet(
 								program,

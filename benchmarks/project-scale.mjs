@@ -38,13 +38,17 @@ async function measureProject(projectDirectory, fileCount, enableRule) {
 	)
 	const candidateFiles = Math.ceil(fileCount / 100)
 	const expected = enableRule ? candidateFiles : 0
-	if (messages !== expected) throw new Error(`Expected ${expected} messages, got ${messages}.`)
+
+	if (messages !== expected) {
+		throw new Error(`Expected ${expected} messages, got ${messages}.`)
+	}
 
 	// WeakRef targets are retained until the end of the current job.
 	await setImmediate()
 	globalThis.gc?.()
 	globalThis.gc?.()
 	const memory = process.memoryUsage()
+
 	return {
 		fileCount,
 		candidateFiles,
@@ -62,6 +66,7 @@ function runWorker(projectDirectory, fileCount, enableRule) {
 		const worker = new Worker(new URL(import.meta.url), {
 			workerData: { projectDirectory, fileCount, enableRule },
 		})
+
 		worker.once("message", (result) => {
 			measurement = result
 		})
@@ -90,6 +95,7 @@ async function runBenchmark() {
 		const projectDirectory = await mkdtemp(
 			join(tmpdir(), `type-inference-${fileCount}-`),
 		)
+
 		try {
 			await writeFile(
 				join(projectDirectory, "tsconfig.json"),
@@ -109,6 +115,7 @@ async function runBenchmark() {
 			await Promise.all(
 				Array.from({ length: fileCount }, (_, index) => {
 					const annotation = index % 100 === 0 ? ": number" : ""
+
 					return writeFile(
 						join(projectDirectory, `file-${index}.ts`),
 						`function value${index}()${annotation} { return ${index}; }\nvoid value${index};\nexport {};\n`,
@@ -133,6 +140,7 @@ async function runBenchmark() {
 		const rule = measurements.find(
 			measurement => measurement.fileCount === fileCount && measurement.enableRule,
 		)
+
 		if (
 			baseline
 			&& rule
@@ -152,6 +160,7 @@ if (!isMainThread) {
 		workerData.fileCount,
 		workerData.enableRule,
 	)
+
 	parentPort.postMessage(measurement)
 }
 else {

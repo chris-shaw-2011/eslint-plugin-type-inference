@@ -13,6 +13,7 @@ const requireTypes = packageJson.exports["."].require.types
 
 const esm = await import(resolveExport(importPath))
 const cjs = require(fileURLToPath(resolveExport(requirePath)))
+
 for (const [format, plugin] of [
 	["ESM", esm.default],
 	["CommonJS", cjs.default],

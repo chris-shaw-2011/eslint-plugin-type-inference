@@ -1,6 +1,7 @@
 import packageJson from "../package.json" with { type: "json" }
 
 const serialized = JSON.stringify(packageJson)
+
 if (serialized.includes("OWNER")) {
 	throw new Error(
 		"Replace the OWNER placeholders in package.json before publishing.",

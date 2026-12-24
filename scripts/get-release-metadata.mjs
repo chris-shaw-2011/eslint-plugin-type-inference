@@ -8,6 +8,7 @@ const semverPattern
 	= /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/
 
 const version = packageJson.version
+
 if (!semverPattern.test(version)) {
 	throw new Error(`package.json contains an invalid version: ${version}`)
 }

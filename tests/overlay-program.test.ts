@@ -16,6 +16,7 @@ function createFixtureProgram() {
 		ts.sys,
 		fileURLToPath(new URL("./fixtures/", import.meta.url)),
 	)
+
 	return ts.createProgram({
 		rootNames: parsed.fileNames,
 		options: parsed.options,
@@ -33,8 +34,12 @@ describe("counterfactual program isolation", () => {
 			new URL("./fixtures/order/first.ts", import.meta.url),
 		)
 		const originalFirst = originalProgram.getSourceFile(firstPath)
+
 		expect(originalFirst).toBeDefined()
-		if (!originalFirst) return
+
+		if (!originalFirst) {
+			return
+		}
 
 		const overlayProgram = createOverlayProgram(
 			originalProgram,
@@ -46,6 +51,7 @@ describe("counterfactual program isolation", () => {
 			const overlaySourceFile = overlayProgram.getSourceFile(
 				originalSourceFile.fileName,
 			)
+
 			expect(overlaySourceFile).not.toBe(originalSourceFile)
 		}
 	})
@@ -60,9 +66,13 @@ describe("counterfactual program isolation", () => {
 		)
 		const originalFirst = originalProgram.getSourceFile(firstPath)
 		const originalSecond = originalProgram.getSourceFile(secondPath)
+
 		expect(originalFirst).toBeDefined()
 		expect(originalSecond).toBeDefined()
-		if (!originalFirst || !originalSecond) return
+
+		if (!originalFirst || !originalSecond) {
+			return
+		}
 
 		const firstOverlay = createOverlayProgram(
 			originalProgram,

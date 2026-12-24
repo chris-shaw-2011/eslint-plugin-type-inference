@@ -24,7 +24,9 @@ async function lintFixtureProject(
 						tsconfigRootDir: projectDirectory,
 					},
 				},
-				plugins: { "type-inference": plugin as never },
+				// ESLint 10 and typescript-eslint expose incompatible plugin types.
+				// @ts-expect-error This test exercises their runtime interoperability.
+				plugins: { "type-inference": plugin },
 				rules: {
 					"type-inference/no-inferrable-return-type": "error",
 				},
@@ -32,6 +34,7 @@ async function lintFixtureProject(
 		],
 	})
 	const [result] = await eslint.lintFiles([fileName])
+
 	return result
 }
 
@@ -52,8 +55,10 @@ describe("typed project integration", () => {
 						},
 					},
 					plugins: {
-						"@typescript-eslint": tseslintPlugin as never,
-						"type-inference": plugin as never,
+						// @ts-expect-error ESLint 10 and typescript-eslint plugin types differ.
+						"@typescript-eslint": tseslintPlugin,
+						// @ts-expect-error ESLint 10 and typescript-eslint plugin types differ.
+						"type-inference": plugin,
 					},
 					rules: {
 						"@typescript-eslint/no-unsafe-argument": "error",
@@ -79,6 +84,7 @@ describe("typed project integration", () => {
 			"**/*.ts",
 			"file.ts",
 		)
+
 		expect(result?.messages).toEqual([])
 		expect(result?.output).toContain("function value()")
 		expect(result?.output).not.toContain("function value(): number")
@@ -90,6 +96,7 @@ describe("typed project integration", () => {
 			"**/*.tsx",
 			"component.tsx",
 		)
+
 		expect(result?.messages).toEqual([])
 		expect(result?.output).toContain("const view = () => <div />;")
 	})
